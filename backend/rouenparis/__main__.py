@@ -45,7 +45,7 @@ def collect_trip_updates(settings: Settings) -> int:
             selected.append(profile)
     if skipped_excluded:
         logger.info(
-            "%d profiles skipped (excluded origin, e.g. Mantes-la-Jolie)",
+            "%d profiles skipped (excluded origin, e.g. Mantes-la-Jolie, Vernon)",
             skipped_excluded,
         )
     if not selected:
@@ -218,7 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     prune = subparsers.add_parser(
         "prune-excluded",
         help="remove stored trip profiles whose origin is excluded "
-        "(e.g. Mantes-la-Jolie) from the data history",
+        "(e.g. Mantes-la-Jolie, Vernon) from the data history",
     )
     prune.set_defaults(func=cmd_prune_excluded)
 

@@ -137,6 +137,18 @@ class ExcludedOriginTest(unittest.TestCase):
         tid = "OCESN16354F1187_F:TER:FR:Line::AAAA::87381509:87271007:9:100:20261028"
         self.assertTrue(is_excluded_origin_trip(tid, ("87317263", "87381509")))
 
+    def test_vernon_is_excluded_by_default(self):
+        from rouenparis.config import EXCLUDED_ORIGINS_UIC8
+        from rouenparis.trip_updates import is_excluded_origin_trip
+        tid = "OCESN7546F1187_F:OUI:FR:Line::AAAA::87317586:87271007:6:100:20261211"
+        self.assertTrue(is_excluded_origin_trip(tid, EXCLUDED_ORIGINS_UIC8))
+
+    def test_vernon_giverny_second_uic8_is_excluded_by_default(self):
+        from rouenparis.config import EXCLUDED_ORIGINS_UIC8
+        from rouenparis.trip_updates import is_excluded_origin_trip
+        tid = "OCESN16356F1187_F:TER:FR:Line::AAAA::87415604:87271007:9:100:20261211"
+        self.assertTrue(is_excluded_origin_trip(tid, EXCLUDED_ORIGINS_UIC8))
+
     def test_le_havre_is_not_excluded(self):
         from rouenparis.trip_updates import is_excluded_origin_trip
         tid = "OCESN3106F1187_F:TER:FR:Line::AAAA::87413013:87384008:6:100:20261028"

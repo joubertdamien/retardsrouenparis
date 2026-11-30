@@ -50,7 +50,16 @@ MANTES_LA_JOLIE_UIC8_ALL = (
     "87317263",
     "87381509",
 )
-EXCLUDED_ORIGINS_UIC8 = MANTES_LA_JOLIE_UIC8_ALL
+
+# Same for Vernon: a train starting there only runs Vernon → Mantes →
+# Poissy → Paris and never calls at Rouen, even though Vernon is on the
+# corridor list (Rouen→Paris trains also stop there).
+# Both UIC8 codes are used for Vernon / Vernon-Giverny in the GTFS-RT feed.
+VERNON_UIC8_ALL = (
+    "87317586",  # Vernon
+    "87415604",  # Vernon-Giverny
+)
+EXCLUDED_ORIGINS_UIC8 = MANTES_LA_JOLIE_UIC8_ALL + VERNON_UIC8_ALL
 
 # UIC8 → station name, for displaying the train origin on the page.
 # Covers the main origins of trains passing through Rouen towards Paris.

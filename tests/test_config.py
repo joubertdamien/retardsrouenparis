@@ -32,6 +32,13 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("87342014", settings.corridor_uic8)
         self.assertNotIn("87271007", settings.corridor_uic8)
 
+    def test_excluded_origins_defaults(self):
+        from rouenparis.config import EXCLUDED_ORIGINS_UIC8
+        settings = Settings(api_token="x")
+        self.assertEqual(settings.excluded_origins_uic8, EXCLUDED_ORIGINS_UIC8)
+        for uic8 in ("87317263", "87381509", "87317586", "87415604"):
+            self.assertIn(uic8, settings.excluded_origins_uic8)
+
     def test_destination_uic8_all_defaults(self):
         from rouenparis.config import PARIS_ST_LAZARE_UIC8_ALL
         settings = Settings(api_token="x")
