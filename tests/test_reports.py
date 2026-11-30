@@ -390,6 +390,31 @@ class TripUpdatesOnlyRecordsTest(unittest.TestCase):
         records = build_records_from_trip_profiles(profiles, self.settings, 300)
         self.assertEqual(len(records), 0)
 
+    def test_build_records_excludes_vernon_origin_with_corridor_stops(self):
+        """A Vernon-origin train whose stop list includes Vernon (a
+        Rouen-specific corridor station) before Paris must still be
+        excluded — its origin is blacklisted because it never calls at
+        Rouen."""
+        from rouenparis.reports import build_records_from_trip_profiles
+        from test_trip_updates import PARIS, POISSY, VERNON, make_profile
+        from rouenparis.trip_storage import append_trip_profiles, load_trip_profiles
+
+        base = datetime(2026, 10, 28, 7, 30, tzinfo=TZ)
+        profile = make_profile(
+            "OCESN7546F1187_F:OUI:FR:Line::11111111-2222-3333-4444-555555555555::87317586:87271007:6:100:20261028",
+            [
+                {"stop_id": VERNON, "dep_delay": 0, "dep_time": int(base.timestamp())},
+                {"stop_id": POISSY, "arr_delay": 0, "arr_time": int(base.timestamp()) + 2400,
+                 "dep_delay": 0, "dep_time": int(base.timestamp()) + 2460},
+                {"stop_id": PARIS, "arr_delay": 600, "arr_time": int(base.timestamp()) + 3600},
+            ],
+            base,
+        )
+        append_trip_profiles(self.data_dir, [profile])
+        profiles = list(load_trip_profiles(self.data_dir))
+        records = build_records_from_trip_profiles(profiles, self.settings, 300)
+        self.assertEqual(len(records), 0)
+
     def test_build_records_keeps_rouen_axis_origin_despite_exclusion_list(self):
         """Le Havre-origin trains (Rouen axis) are NOT excluded by the
         Mantes-la-Jolie blacklist."""

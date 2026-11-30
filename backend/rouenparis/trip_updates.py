@@ -227,7 +227,7 @@ def origin_uic8_from_trip_id(trip_id: str) -> str | None:
 
 def is_excluded_origin_trip(trip_id: str, excluded_uic8) -> bool:
     """True when the trip_id's embedded origin UIC8 is in the exclusion set
-    (e.g. Mantes-la-Jolie: those trains never call at Rouen)."""
+    (e.g. Mantes-la-Jolie or Vernon: those trains never call at Rouen)."""
     return origin_uic8_from_trip_id(trip_id) in set(excluded_uic8 or ())
 
 

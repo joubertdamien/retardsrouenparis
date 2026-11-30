@@ -260,9 +260,9 @@ def build_records_from_trip_profiles(
         stops = profile.get("stops", [])
         if not stops:
             continue
-        # Exclude trains whose origin is blacklisted (e.g. Mantes-la-Jolie:
-        # Mantes → Paris never calls at Rouen even though Mantes is a
-        # corridor station).
+        # Exclude trains whose origin is blacklisted (e.g. Mantes-la-Jolie
+        # or Vernon: those trains run to Paris but never call at Rouen,
+        # even though their origin station is on the corridor list).
         origin_uic8 = profile.get("origin_uic8")
         if origin_uic8 in excluded_origins:
             continue
