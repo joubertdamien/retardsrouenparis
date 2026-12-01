@@ -18,9 +18,10 @@ TZ = ZoneInfo("Europe/Paris")
 class VehiclePositionsClient:
     """Fetches the SNCF GTFS-RT VehiclePositions feed (no API token required).
 
-    The feed is published by SNCF Voyageurs on the national access point
-    (transport.data.gouv.fr). It contains the positions of TGV, Intercités and
-    TER trains, refreshed roughly every 30–60 seconds.
+    SNCF Voyageurs no longer publishes this resource on the national access
+    point: transport.data.gouv.fr returns 404 for sncf-gtfs-rt-vehicle-positions,
+    so position tracking is disabled by default. Set ROUENPARIS_TRACK_POSITIONS=1
+    and ROUENPARIS_GTFS_RT_VEHICLE_POSITIONS_URL to re-enable it with a working feed.
     """
 
     def __init__(self, settings: Settings, opener=None, url: str | None = None, max_retries: int = 3):

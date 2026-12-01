@@ -121,7 +121,7 @@ class Settings:
     gtfs_rt_trip_updates_url: str = DEFAULT_GTFS_RT_TRIP_UPDATES_URL
     gtfs_rt_vehicle_positions_url: str = DEFAULT_GTFS_RT_VEHICLE_POSITIONS_URL
     gtfs_rt_route_ids: tuple = ()
-    track_positions: bool = True
+    track_positions: bool = False
     track_trip_updates: bool = True
     stop_radius_m: float = 150.0
     min_stop_duration_seconds: float = 60.0
@@ -191,7 +191,7 @@ class Settings:
                 for route in env.get("ROUENPARIS_GTFS_RT_ROUTE_IDS", "").split(",")
                 if route.strip()
             ),
-            track_positions=env.get("ROUENPARIS_TRACK_POSITIONS", "1") not in ("0", "false", "no"),
+            track_positions=env.get("ROUENPARIS_TRACK_POSITIONS", "0") not in ("0", "false", "no"),
             track_trip_updates=env.get("ROUENPARIS_TRACK_TRIP_UPDATES", "1") not in ("0", "false", "no"),
             stop_radius_m=float(env.get("ROUENPARIS_STOP_RADIUS_M", "150")),
             min_stop_duration_seconds=float(env.get("ROUENPARIS_MIN_STOP_DURATION_S", "60")),
