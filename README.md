@@ -91,8 +91,8 @@ jupyter notebook notebooks/tutorial.ipynb
 | Variable | Défaut | Description |
 |---|---|---|
 | `SNCF_API_TOKEN` | — (recommandé ; sans token, mode dégradé GTFS-RT TripUpdates) | Token de l'API SNCF |
-| `ROUENPARIS_ORIGIN_STOP_AREA` | `stop_area:SNCF:87411017` | Gare de départ (Rouen Rive Droite) |
-| `ROUENPARIS_DESTINATION_STOP_AREA` | `stop_area:SNCF:87271007` | Gare d'arrivée (Paris Saint-Lazare) |
+| `ROUENPARIS_ORIGIN_STOP_AREA` | `stop_area:SNC:FR::LMU:7ca48b70-cb0a-11e8-8bfa-f784c1c7c611:` | Gare de départ (Rouen Rive Droite) |
+| `ROUENPARIS_DESTINATION_STOP_AREA` | `stop_area:SNC:FR::LMO:952dd340-cb0a-11e8-8bfa-f784c1c7c611:` | Gare d'arrivée (Paris Saint-Lazare) |
 | `ROUENPARIS_ORIGIN_UIC8` | `87411017` | UIC 8 chiffres de Rouen (pour TripUpdates) |
 | `ROUENPARIS_DESTINATION_UIC8` | `87271007` | UIC 8 chiffres de Paris St-Lazare (pour TripUpdates) |
 | `ROUENPARIS_CORRIDOR_UIC8` | `87411017,87411207,87415877,87415620,87415604,87381509,87317586,87317263,87342014` | UIC 8 chiffres du corridor Rouen–Paris (mode dégradé) |
@@ -102,9 +102,9 @@ jupyter notebook notebooks/tutorial.ipynb
 | `ROUENPARIS_DATA_DIR` | `data` | Répertoire des snapshots et profils |
 | `ROUENPARIS_SITE_DIR` | `site-build` | Répertoire de sortie des rapports |
 | `ROUENPARIS_TRACK_TRIP_UPDATES` | `1` | `0` désactive la collecte GTFS-RT TripUpdates |
-| `ROUENPARIS_TRACK_POSITIONS` | `1` | `0` désactive la collecte VehiclePositions (GPS) |
+| `ROUENPARIS_TRACK_POSITIONS` | `0` | `1` active la collecte VehiclePositions (GPS) ; le flux SNCF `sncf-gtfs-rt-vehicle-positions` n'est plus publié (404), donc désactivé par défaut |
 | `ROUENPARIS_GTFS_RT_TRIP_UPDATES_URL` | `…/sncf-gtfs-rt-trip-updates` | URL du flux TripUpdates |
-| `ROUENPARIS_GTFS_RT_VEHICLE_POSITIONS_URL` | `…/sncf-gtfs-rt-vehicle-positions` | URL du flux VehiclePositions |
+| `ROUENPARIS_GTFS_RT_VEHICLE_POSITIONS_URL` | (flux SNCF retiré, 404) | URL d'un flux VehiclePositions si réactivé |
 | `ROUENPARIS_GTFS_RT_ROUTE_IDS` | (tous) | Restreindre aux route_id donnés, ex. `OCE:Train:1,OCE:Train:2` |
 | `ROUENPARIS_STOP_RADIUS_M` | `150` | Rayon de détection d'un arrêt (mètres) |
 | `ROUENPARIS_MIN_STOP_DURATION_S` | `60` | Durée minimale d'un arrêt détecté (secondes) |

@@ -40,7 +40,9 @@ class SncfClientTest(unittest.TestCase):
         client, opener = self.make_client()
         client.fetch_departures(datetime(2026, 10, 15, 6, 0, tzinfo=TZ))
         url = opener.requests[0]
-        self.assertIn("/coverage/sncf/stop_areas/stop_area:SNCF:87411017/departures?", url)
+        self.assertIn(
+            f"/coverage/sncf/stop_areas/{client.settings.origin_stop_area}/departures?", url
+        )
         self.assertIn("from_datetime=20261015T060000", url)
         self.assertIn("data_freshness=realtime", url)
 
