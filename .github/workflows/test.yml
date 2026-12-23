@@ -20,6 +20,9 @@ jobs:
           PYTHONPATH: backend:tests
         run: python -m unittest discover -s tests -v
 
+      - name: Run frontend tests
+        run: node --test tests/test_frontend.js
+
       - name: Validate tutorial notebook
         run: |
           pip install --quiet nbformat

@@ -47,6 +47,23 @@ class ReportsTest(unittest.TestCase):
         cancelled = [r for r in records if r.cancelled]
         self.assertEqual(len(cancelled), 2)
 
+    def test_build_train_records_filters_non_destination_trains(self):
+        import dataclasses
+
+        snapshot = make_snapshot(datetime(2026, 10, 15, 7, 0, tzinfo=TZ))
+        snapshot.trains[0] = dataclasses.replace(
+            snapshot.trains[0],
+            train_number="Dieppe",
+            direction="Dieppe (Dieppe)",
+            base_arrival=None,
+            realtime_arrival=None,
+        )
+
+        records = build_train_records([snapshot], 300, settings=self.settings)
+
+        self.assertEqual(len(records), 2)
+        self.assertNotIn("Dieppe", {record.train_number for record in records})
+
     def test_summarize(self):
         self.populate()
         records = build_train_records(load_snapshots(self.data_dir), 300)
@@ -461,14 +478,56 @@ class TripUpdatesOnlyRecordsTest(unittest.TestCase):
         crosscheck = json.loads((self.site_dir / "crosscheck.json").read_text())
         self.assertEqual(len(crosscheck["trip_updates_only_trains"]), 2)
 
-    def test_generate_all_prefers_snapshots_when_available(self):
+    def test_generate_all_prefers_usable_snapshots_for_the_same_day(self):
         from rouenparis.reports import generate_all
 
-        append_snapshot(self.data_dir, make_snapshot(datetime(2026, 10, 15, 7, 0, tzinfo=TZ)))
+        append_snapshot(self.data_dir, make_snapshot(datetime(2026, 10, 28, 7, 0, tzinfo=TZ)))
         self._add_profiles()
         index = generate_all(self.data_dir, self.site_dir, self.settings)
         self.assertEqual(index["data_source"], "sncf_api")
         self.assertFalse(index["trip_updates_only"]["active"])
+
+    def test_generate_all_combines_api_and_fallback_days(self):
+        from rouenparis.reports import generate_all
+
+        append_snapshot(self.data_dir, make_snapshot(datetime(2026, 10, 15, 7, 0, tzinfo=TZ)))
+        self._add_profiles()
+
+        index = generate_all(self.data_dir, self.site_dir, self.settings)
+
+        self.assertEqual(index["data_source"], "mixed")
+        self.assertEqual(index["days_tracked"], 2)
+        api_day = json.loads((self.site_dir / "reports" / "daily-2026-10-15.json").read_text())
+        fallback_day = json.loads((self.site_dir / "reports" / "daily-2026-10-28.json").read_text())
+        self.assertEqual(api_day["data_source"], "sncf_api")
+        self.assertEqual(fallback_day["data_source"], "gtfs_rt_trip_updates")
+
+    def test_generate_all_uses_trip_updates_when_snapshots_have_no_measurements(self):
+        import dataclasses
+        from rouenparis.reports import generate_all
+
+        snapshot = make_snapshot(datetime(2026, 10, 28, 7, 0, tzinfo=TZ))
+        snapshot.trains = [
+            dataclasses.replace(
+                train,
+                departure_delay_seconds=None,
+                base_arrival=None,
+                realtime_arrival=None,
+                arrival_delay_seconds=None,
+                status="",
+            )
+            for train in snapshot.trains
+        ]
+        append_snapshot(self.data_dir, snapshot)
+        self._add_profiles()
+
+        index = generate_all(self.data_dir, self.site_dir, self.settings)
+
+        self.assertEqual(index["data_source"], "gtfs_rt_trip_updates")
+        self.assertTrue(index["trip_updates_only"]["active"])
+        daily = json.loads((self.site_dir / "reports" / "daily-2026-10-28.json").read_text())
+        self.assertEqual(daily["summary"]["measured"], 2)
+        self.assertEqual(daily["summary"]["delayed"], 1)
 
     def test_build_records_skips_profiles_without_route(self):
         from rouenparis.reports import build_records_from_trip_profiles

@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import json
-import re
 from datetime import date, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from .odometry import Fix, TripOdometry, compute_odometry
 from .storage import TZ
+from .trip_updates import train_number_from_trip_id
 
 
 def _positions_path(data_dir: Path, day: date) -> Path:
@@ -86,19 +85,6 @@ def build_odometries(records, stop_radius_m: float = 150.0, min_stop_duration_se
             min_stop_duration_seconds=min_stop_duration_seconds,
         )
     return odometries
-
-
-_TRAIN_NUMBER_RE = re.compile(r"(\d{4,6})")
-
-
-def train_number_from_trip_id(trip_id: str) -> str | None:
-    """Extract the commercial train number from a SNCF GTFS-RT trip_id.
-
-    SNCF trip ids look like ``OCESN3123F`` / ``OCE3125R``: the digits in the
-    middle are the commercial train number (same as the Navitia headsign).
-    """
-    match = _TRAIN_NUMBER_RE.search(trip_id)
-    return match.group(1) if match else None
 
 
 def match_odometry_to_train(odometries: dict[str, TripOdometry], train_number: str, base_departure: datetime):

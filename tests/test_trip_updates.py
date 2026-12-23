@@ -28,14 +28,17 @@ from test_gtfsrt_proto import build_feed, ld, tag, vi, varint
 
 
 def build_stop_time_update(stop_id: str, arrival_delay=None, arrival_time=None,
-                           departure_delay=None, departure_time=None, seq=0) -> bytes:
+                           departure_delay=None, departure_time=None, seq=0,
+                           arrival_uncertainty=None) -> bytes:
     out = vi(1, seq)
-    if arrival_delay is not None or arrival_time is not None:
+    if arrival_delay is not None or arrival_time is not None or arrival_uncertainty is not None:
         event = b""
         if arrival_delay is not None:
             event += vi(1, arrival_delay)
         if arrival_time is not None:
             event += vi(2, arrival_time)
+        if arrival_uncertainty is not None:
+            event += vi(3, arrival_uncertainty)
         out += ld(2, event)
     if departure_delay is not None or departure_time is not None:
         event = b""
@@ -51,7 +54,8 @@ def build_stop_time_update(stop_id: str, arrival_delay=None, arrival_time=None,
 
 def build_trip_update_entity(entity_id: str, trip_id: str, stops: list[bytes],
                               start_date: str = "20261028", start_time: str = "08:00:00",
-                              route_id: str = "OCE:Train:1", timestamp: int = 0) -> bytes:
+                              route_id: str = "OCE:Train:1", timestamp: int = 0,
+                              delay: int | None = None) -> bytes:
     trip = ld(1, trip_id.encode()) + ld(2, start_time.encode()) + ld(3, start_date.encode())
     trip += ld(5, route_id.encode())
     update = ld(1, trip)
@@ -59,6 +63,8 @@ def build_trip_update_entity(entity_id: str, trip_id: str, stops: list[bytes],
         update += ld(2, stop)
     if timestamp:
         update += vi(4, timestamp)
+    if delay is not None:
+        update += vi(5, delay)
     return ld(1, entity_id.encode()) + ld(3, update)
 
 
@@ -289,6 +295,29 @@ class ProtoRoundtripTest(unittest.TestCase):
         self.assertEqual(tu.stop_time_updates[1].arrival.delay, 300)
         self.assertEqual(tu.stop_time_updates[2].arrival.delay, 600)
         self.assertEqual(tu.stop_time_updates[2].arrival.time, 4000)
+
+    def test_parse_negative_delays_as_signed_int32(self):
+        stops = [
+            build_stop_time_update(
+                PARIS,
+                arrival_delay=(1 << 64) - 300,
+                arrival_time=4000,
+                seq=0,
+                arrival_uncertainty=(1 << 64) - 30,
+            )
+        ]
+        entity = build_trip_update_entity(
+            "e1",
+            "OCESN3125F",
+            stops,
+            delay=(1 << 64) - 600,
+        )
+
+        update = parse_feed(build_feed([entity])).trip_updates[0]
+
+        self.assertEqual(update.delay, -600)
+        self.assertEqual(update.stop_time_updates[0].arrival.delay, -300)
+        self.assertEqual(update.stop_time_updates[0].arrival.uncertainty, -30)
 
     def test_roundtrip_with_real_bindings_if_available(self):
         try:

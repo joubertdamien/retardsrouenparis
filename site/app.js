@@ -3,7 +3,7 @@
 const state = { period: "daily", index: null, series: null, current: null, crosscheck: null };
 
 async function fetchJson(url) {
-  const response = await fetch(url);
+  const response = await fetch(url, { cache: "no-cache" });
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
   return response.json();
 }
@@ -93,7 +93,13 @@ function renderSourceBanner(index) {
   const message = document.getElementById("source-message");
   const source = index.data_source || "sncf_api";
   const tuOnly = index.trip_updates_only || {};
-  if (source === "gtfs_rt_trip_updates" || tuOnly.active) {
+  if (source === "mixed") {
+    banner.style.display = "flex";
+    banner.className = "banner ok";
+    badge.textContent = "API SNCF + GTFS-RT";
+    badge.className = "badge ok";
+    message.textContent = "Données API SNCF lorsqu’elles sont disponibles, complétées par GTFS-RT TripUpdates.";
+  } else if (source === "gtfs_rt_trip_updates" || tuOnly.active) {
     banner.style.display = "flex";
     banner.className = "banner warn";
     badge.textContent = "GTFS-RT TripUpdates";
@@ -108,6 +114,15 @@ function renderSourceBanner(index) {
     badge.className = "badge ok";
     const cc = index.cross_check || {};
     message.textContent = `Données API SNCF temps réel${cc.trains_cross_checked ? ` · ${cc.delays_agreeing}/${cc.trains_cross_checked} retards vérifiés par GTFS-RT` : ""}.`;
+  }
+}
+
+function appendCells(row, cells) {
+  for (const cell of cells) {
+    const td = document.createElement("td");
+    if (cell && cell.html !== undefined) td.innerHTML = cell.html;
+    else td.textContent = cell;
+    row.appendChild(td);
   }
 }
 
@@ -140,14 +155,10 @@ function renderTrains(trains) {
       fmtDelaySec(train.trip_update_delay_seconds),
       fmtDelay(train.delay_minutes),
       diffText,
-      badge,
-      crossCheckBadge(train),
+      { html: badge },
+      { html: crossCheckBadge(train) },
     ];
-    for (const cell of cells) {
-      const td = document.createElement("td");
-      td.innerHTML = cell;
-      tr.appendChild(td);
-    }
+    appendCells(tr, cells);
     tbody.appendChild(tr);
   }
 }
@@ -220,14 +231,20 @@ function fillPeriodSelect() {
   const select = document.getElementById("period-select");
   select.innerHTML = "";
   const group = state.index.periods.find((p) => p.type === state.period);
-  for (const report of group.reports.slice().reverse()) {
+  if (!group) return;
+  const reports = group.reports.slice().reverse();
+  for (const report of reports) {
     const option = document.createElement("option");
     option.value = report.url;
     option.textContent = `${report.start} → ${report.summary.punctuality_rate ?? "—"} % de ponctualité`;
     select.appendChild(option);
   }
   select.onchange = () => loadReport({ url: select.value });
-  if (select.options.length) loadReport({ url: select.value });
+  const defaultReport = reports.find((report) => report.summary.measured > 0) || reports[0];
+  if (defaultReport) {
+    select.value = defaultReport.url;
+    loadReport({ url: defaultReport.url });
+  }
 }
 
 function renderCrosscheck(crosscheck) {
@@ -280,13 +297,9 @@ function renderCrosscheck(crosscheck) {
       fmtDelaySec(train.announced_delay_seconds),
       fmtDelaySec(train.trip_updates_delay_seconds),
       diffText,
-      agreeBadge,
+      { html: agreeBadge },
     ];
-    for (const cell of cells) {
-      const td = document.createElement("td");
-      td.innerHTML = cell;
-      tr.appendChild(td);
-    }
+    appendCells(tr, cells);
     tbody.appendChild(tr);
   }
 }
