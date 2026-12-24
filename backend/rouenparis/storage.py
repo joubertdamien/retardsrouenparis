@@ -92,4 +92,13 @@ def _finality_score(collected_at: datetime, train: TrainObservation) -> tuple:
         if train.realtime_arrival is not None
         else -1
     )
-    return (arrived, delay_known, minutes_after_arrival)
+    departure_delay_known = 1 if train.departure_delay_seconds is not None else 0
+    realtime_departure_known = 1 if train.realtime_departure is not None else 0
+    return (
+        arrived,
+        delay_known,
+        minutes_after_arrival,
+        departure_delay_known,
+        realtime_departure_known,
+        collected_at,
+    )

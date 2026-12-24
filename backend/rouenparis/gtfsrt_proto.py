@@ -92,6 +92,11 @@ def _decode_str(value: bytes) -> str:
     return value.decode("utf-8", errors="replace")
 
 
+def _to_signed_int32(value: int) -> int:
+    value &= 0xFFFFFFFF
+    return value - 0x100000000 if value & 0x80000000 else value
+
+
 # ---------------------------------------------------------------------------
 # Value types
 # ---------------------------------------------------------------------------
@@ -281,11 +286,11 @@ def _parse_stop_time_event(buf: bytes) -> GtfsStopTimeEvent:
         if wire_type != WIRE_VARINT:
             continue
         if field_number == 1:
-            event.delay = value
+            event.delay = _to_signed_int32(value)
         elif field_number == 2:
             event.time = value
         elif field_number == 3:
-            event.uncertainty = value
+            event.uncertainty = _to_signed_int32(value)
     return event
 
 
@@ -319,7 +324,7 @@ def _parse_trip_update(buf: bytes) -> GtfsTripUpdate:
         elif field_number == 4 and wire_type == WIRE_VARINT:
             update.timestamp = value
         elif field_number == 5 and wire_type == WIRE_VARINT:
-            update.delay = value
+            update.delay = _to_signed_int32(value)
     return update
 
 

@@ -38,6 +38,7 @@ class TrainObservation:
     status: str
     data_freshness: str
     collected_at: datetime
+    headsign: str = ""
 
     def to_dict(self) -> dict:
         def iso(value):
@@ -59,6 +60,7 @@ class TrainObservation:
             "status": self.status,
             "data_freshness": self.data_freshness,
             "collected_at": iso(self.collected_at),
+            "headsign": self.headsign,
         }
 
     @classmethod
@@ -82,7 +84,28 @@ class TrainObservation:
             status=data.get("status", ""),
             data_freshness=data.get("data_freshness", ""),
             collected_at=parse(data["collected_at"]),
+            headsign=data.get("headsign", ""),
         )
+
+
+def _normalized_uic(value: object) -> str:
+    return str(value or "").lstrip("0")
+
+
+def is_destination_train(train: TrainObservation, settings: Settings) -> bool:
+    if train.base_arrival is not None or train.realtime_arrival is not None:
+        return True
+    destination_names = {
+        settings.station_names_uic8.get(uic8, "").casefold()
+        for uic8 in settings.destination_uic8_all
+    }
+    labels = (train.direction, train.headsign, train.train_number)
+    return any(
+        name and name in label.casefold()
+        for name in destination_names
+        for label in labels
+        if label
+    )
 
 
 def _navitia_datetime(value: datetime) -> str:
@@ -153,7 +176,7 @@ class SncfClient:
         observations = []
         for departure in payload.get("departures", []):
             observation = self._parse_departure(departure, collected_at)
-            if observation is not None:
+            if observation is not None and is_destination_train(observation, self.settings):
                 observations.append(observation)
         observations.sort(key=lambda obs: obs.base_departure)
         return observations
@@ -191,7 +214,7 @@ class SncfClient:
             status = "modified"
 
         return TrainObservation(
-            train_number=display.get("headsign", "") or vj.get("name", ""),
+            train_number=vj.get("name", "") or display.get("headsign", ""),
             line_code=line_code,
             line_name=line_name,
             direction=display.get("direction", "") or route.get("direction", {}).get("name", ""),
@@ -206,11 +229,19 @@ class SncfClient:
             status=status,
             data_freshness=departure_state,
             collected_at=collected_at,
+            headsign=display.get("headsign", ""),
         )
 
     def _find_arrival_at_destination(self, stop_times: list[dict]):
         dest = self.settings.destination_stop_area
-        uic = self.settings.destination_uic
+        expected_uics = {
+            _normalized_uic(value)
+            for value in (
+                self.settings.destination_uic,
+                self.settings.destination_uic8,
+                *self.settings.destination_uic8_all,
+            )
+        }
         for stop_time in stop_times:
             stop_point = stop_time.get("stop_point", {})
             if stop_point.get("stop_area", {}).get("id") == dest:
@@ -219,7 +250,7 @@ class SncfClient:
             stop_point = stop_time.get("stop_point", {})
             codes = stop_point.get("codes", []) or stop_point.get("stop_area", {}).get("codes", [])
             for code in codes:
-                if code.get("type") == "UIC" and str(code.get("value", "")).lstrip("0") == uic.lstrip("0"):
+                if code.get("type") == "UIC" and _normalized_uic(code.get("value")) in expected_uics:
                     return self._arrival_tuple(stop_time, "arrival")
         return (None, None, None, "")
 

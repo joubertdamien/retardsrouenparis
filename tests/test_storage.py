@@ -64,6 +64,35 @@ class StorageTest(unittest.TestCase):
         self.assertEqual(by_number["3125"].arrival_delay_seconds, 1140)
         self.assertEqual(by_number["3125"].departure_delay_seconds, 720)
 
+    def test_dedupe_uses_latest_departure_when_arrival_is_unavailable(self):
+        import dataclasses
+
+        early = make_snapshot(datetime(2026, 10, 15, 6, 55, tzinfo=TZ))
+        late = make_snapshot(datetime(2026, 10, 15, 7, 5, tzinfo=TZ))
+        early.trains = early.trains[1:2]
+        late.trains = late.trains[1:2]
+        for snapshot in (early, late):
+            snapshot.trains[0] = dataclasses.replace(
+                snapshot.trains[0],
+                departure_delay_seconds=None,
+                base_arrival=None,
+                realtime_arrival=None,
+                arrival_delay_seconds=None,
+            )
+        early.trains[0] = dataclasses.replace(
+            early.trains[0],
+            realtime_departure=early.trains[0].base_departure,
+        )
+        late.trains[0] = dataclasses.replace(
+            late.trains[0],
+            realtime_departure=late.trains[0].base_departure + timedelta(minutes=12),
+        )
+
+        final = dedupe_final_observations([early, late])
+
+        self.assertEqual(len(final), 1)
+        self.assertEqual(final[0].realtime_departure, late.trains[0].realtime_departure)
+
     def test_snapshot_serialization_roundtrip(self):
         snapshot = make_snapshot(datetime(2026, 10, 15, 7, 0, tzinfo=TZ))
         restored = Snapshot.from_dict(snapshot.to_dict())

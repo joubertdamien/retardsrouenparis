@@ -4,11 +4,11 @@ import json
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from .config import Settings
 from .odometry import estimate_arrival_at
 from .positions import build_odometries, load_position_records, match_odometry_to_train
+from .sncf_client import is_destination_train
 from .storage import TZ, dedupe_final_observations, load_snapshots
 from .trip_storage import cross_check_train, load_trip_profiles
 
@@ -92,6 +92,8 @@ def build_train_records(
 ) -> list[TrainRecord]:
     records = []
     for train in dedupe_final_observations(snapshots):
+        if settings is not None and not is_destination_train(train, settings):
+            continue
         delay = train.arrival_delay_seconds
         if delay is None:
             delay = train.departure_delay_seconds
@@ -185,6 +187,15 @@ def summarize(records: list[TrainRecord], min_delay_seconds: int) -> dict:
     }
 
 
+def _data_source(records: list[TrainRecord], default: str = "sncf_api") -> str:
+    sources = {record.data_source for record in records}
+    if not sources:
+        return default
+    if len(sources) == 1:
+        return next(iter(sources))
+    return "mixed"
+
+
 def build_report(records: list[TrainRecord], period: str, start: date, settings: Settings) -> dict:
     end = start
     if period == "weekly":
@@ -200,7 +211,7 @@ def build_report(records: list[TrainRecord], period: str, start: date, settings:
         "period": {"type": period, "start": start.isoformat(), "end": end.isoformat()},
         "summary": summarize(period_records, settings.min_delay_minutes * 60),
         "trains": [record.to_dict() for record in period_records],
-        "data_source": period_records[0].data_source if period_records else "sncf_api",
+        "data_source": _data_source(period_records),
     }
 
 
@@ -367,6 +378,35 @@ def build_records_from_trip_profiles(
     return records
 
 
+def _group_by_service_date(records: list[TrainRecord]) -> dict[date, list[TrainRecord]]:
+    grouped: dict[date, list[TrainRecord]] = {}
+    for record in records:
+        grouped.setdefault(record.service_date, []).append(record)
+    return grouped
+
+
+def _has_usable_api_data(records: list[TrainRecord]) -> bool:
+    return any(record.delay_seconds is not None or record.cancelled for record in records)
+
+
+def _select_records(
+    api_records: list[TrainRecord], fallback_records: list[TrainRecord]
+) -> list[TrainRecord]:
+    api_by_day = _group_by_service_date(api_records)
+    fallback_by_day = _group_by_service_date(fallback_records)
+    selected: list[TrainRecord] = []
+    for day in sorted(api_by_day.keys() | fallback_by_day.keys()):
+        api_day = api_by_day.get(day, [])
+        fallback_day = fallback_by_day.get(day, [])
+        if _has_usable_api_data(api_day):
+            selected.extend(api_day)
+        elif fallback_day:
+            selected.extend(fallback_day)
+        else:
+            selected.extend(api_day)
+    return sorted(selected, key=lambda record: record.scheduled_departure)
+
+
 def generate_all(data_dir: str | Path, site_dir: str | Path, settings: Settings) -> dict:
     snapshots = list(load_snapshots(data_dir))
     odometries = build_odometries(
@@ -375,20 +415,24 @@ def generate_all(data_dir: str | Path, site_dir: str | Path, settings: Settings)
         min_stop_duration_seconds=settings.min_stop_duration_seconds,
     )
     trip_profiles = list(load_trip_profiles(data_dir))
-    if snapshots:
-        records = build_train_records(
+    api_records = (
+        build_train_records(
             snapshots,
             settings.min_delay_minutes * 60,
             odometries=odometries,
             settings=settings,
             trip_profiles=trip_profiles,
         )
-        data_source = "sncf_api"
-    else:
-        records = build_records_from_trip_profiles(
-            trip_profiles, settings, settings.min_delay_minutes * 60
-        )
-        data_source = "gtfs_rt_trip_updates"
+        if snapshots
+        else []
+    )
+    fallback_records = build_records_from_trip_profiles(
+        trip_profiles, settings, settings.min_delay_minutes * 60
+    )
+    records = _select_records(api_records, fallback_records)
+    data_source = _data_source(
+        records, "sncf_api" if snapshots else "gtfs_rt_trip_updates"
+    )
     site_path = Path(site_dir)
     reports_dir = site_path / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
@@ -408,7 +452,6 @@ def generate_all(data_dir: str | Path, site_dir: str | Path, settings: Settings)
         periods = []
         for start in list_periods(records, period):
             report = build_report(records, period, start, settings)
-            slug = f"{period}/{start.isoformat()}"
             path = reports_dir / f"{period}-{start.isoformat()}.json"
             path.write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

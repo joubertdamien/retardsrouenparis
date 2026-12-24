@@ -1,3 +1,4 @@
+import copy
 import unittest
 from datetime import datetime
 
@@ -35,6 +36,59 @@ class SncfClientTest(unittest.TestCase):
         self.assertEqual(cancelled.train_number, "3401")
         self.assertEqual(cancelled.status, "cancelled")
         self.assertIsNone(cancelled.realtime_departure)
+
+    def test_prefers_vehicle_journey_name_over_destination_headsign(self):
+        payload = copy.deepcopy(DEPARTURES_RESPONSE)
+        payload["departures"][0]["display_informations"]["headsign"] = "Paris Saint-Lazare"
+        payload["departures"][0]["vehicle_journey"]["name"] = "3123"
+        client, _ = self.make_client(payload)
+
+        trains = client.fetch_departures(datetime(2026, 10, 15, 6, 0, tzinfo=TZ))
+
+        self.assertEqual(trains[0].train_number, "3123")
+
+    def test_matches_destination_uic8(self):
+        payload = copy.deepcopy(DEPARTURES_RESPONSE)
+        destination = payload["departures"][0]["vehicle_journey"]["stop_times"][1]
+        destination["stop_point"]["stop_area"]["id"] = "stop_area:unknown"
+        destination["stop_point"]["codes"] = [{"type": "UIC", "value": "87271007"}]
+        client, _ = self.make_client(payload)
+
+        trains = client.fetch_departures(datetime(2026, 10, 15, 6, 0, tzinfo=TZ))
+
+        self.assertIsNotNone(trains[0].base_arrival)
+        self.assertEqual(trains[0].arrival_delay_seconds, 0)
+
+    def test_filters_out_non_destination_departures(self):
+        payload = copy.deepcopy(DEPARTURES_RESPONSE)
+        departure = payload["departures"][0]
+        departure["display_informations"]["direction"] = "Dieppe (Dieppe)"
+        departure["display_informations"]["headsign"] = "Dieppe"
+        departure["route"]["direction"]["name"] = "Dieppe"
+        departure["vehicle_journey"]["stop_times"] = []
+        payload["departures"] = [departure]
+        client, _ = self.make_client(payload)
+
+        trains = client.fetch_departures(datetime(2026, 10, 15, 6, 0, tzinfo=TZ))
+
+        self.assertEqual(trains, [])
+
+    def test_keeps_cancelled_train_identified_only_by_destination_headsign(self):
+        payload = copy.deepcopy(DEPARTURES_RESPONSE)
+        departure = payload["departures"][2]
+        departure["display_informations"]["direction"] = ""
+        departure["display_informations"]["headsign"] = "Paris Saint-Lazare"
+        departure["route"]["direction"]["name"] = ""
+        departure["vehicle_journey"]["name"] = "3401"
+        departure["vehicle_journey"]["stop_times"] = []
+        payload["departures"] = [departure]
+        client, _ = self.make_client(payload)
+
+        trains = client.fetch_departures(datetime(2026, 10, 15, 6, 0, tzinfo=TZ))
+
+        self.assertEqual(len(trains), 1)
+        self.assertEqual(trains[0].train_number, "3401")
+        self.assertEqual(trains[0].status, "cancelled")
 
     def test_builds_expected_url(self):
         client, opener = self.make_client()
